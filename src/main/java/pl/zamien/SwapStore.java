@@ -3,6 +3,8 @@ package pl.zamien;
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.MinecraftClient;
+import net.minecraft.client.gui.screen.ingame.HandledScreen;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.ItemEntity;
 import net.minecraft.entity.LivingEntity;
@@ -62,10 +64,18 @@ public final class SwapStore {
             PlayerInventory inventory = player.getInventory();
             for (int slot = 0; slot < inventory.size(); slot++) {
                 if (inventory.getStack(slot) == stack) {
-                    return key(stack).equals(SWAPPED.get(slot));
+                    String wanted = key(stack);
+                    if (wanted.equals(SWAPPED.get(slot))) return true;
+                    // Wlasnie przelozony tutaj, zanim tick() zapisal nowy slot
+                    return !SWAPPED.containsKey(slot)
+                            && previous != null && !wanted.equals(previous[slot])
+                            && isMoving(inventory, wanted);
                 }
             }
-            return false;
+            // Przedmiot przeciagany myszka
+            return MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
+                    && screen.getScreenHandler().getCursorStack() == stack
+                    && isMoving(inventory, key(stack));
         }
 
         if (mode == ModelTransformationMode.GROUND) {
@@ -75,6 +85,16 @@ public final class SwapStore {
                 if (item != null && item.getStack() == stack) {
                     return key(stack).equals(GROUND.get(id));
                 }
+            }
+        }
+        return false;
+    }
+
+    /** Czy zamieniony przedmiot o takim opisie wlasnie opuscil swoj slot? */
+    private static boolean isMoving(PlayerInventory inventory, String wanted) {
+        for (Map.Entry<Integer, String> entry : SWAPPED.entrySet()) {
+            if (entry.getValue().equals(wanted) && !wanted.equals(key(inventory.getStack(entry.getKey())))) {
+                return true;
             }
         }
         return false;
