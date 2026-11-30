@@ -35,10 +35,10 @@ public class SwapScreen extends Screen {
             return;
         }
         if (swap) {
-            SwapStore.add(held);
+            SwapStore.add(client.player);
             message = "Zamieniono!";
         } else {
-            SwapStore.remove(held);
+            SwapStore.remove(client.player);
             message = "Przywrócono!";
         }
     }

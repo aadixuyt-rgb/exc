@@ -17,6 +17,8 @@ public class ZamienClient implements ClientModInitializer {
                 "key.zamien.open", InputUtil.Type.KEYSYM, GLFW.GLFW_KEY_K, "category.zamien"));
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            SwapStore.tick(client.player);
+
             while (open.wasPressed()) {
                 if (client.player != null && client.currentScreen == null) {
                     client.setScreen(new SwapScreen());

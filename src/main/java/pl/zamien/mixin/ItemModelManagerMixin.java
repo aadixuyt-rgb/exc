@@ -2,6 +2,7 @@ package pl.zamien.mixin;
 
 import net.minecraft.client.MinecraftClient;
 import net.minecraft.client.item.ItemModelManager;
+import net.minecraft.client.network.ClientPlayerEntity;
 import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
@@ -29,8 +30,9 @@ public class ItemModelManagerMixin {
                                        ItemRenderState state, ItemStack original, ModelTransformationMode mode,
                                        World world, LivingEntity entity, int seed) {
         // Tylko przedmioty rysowane dla mnie - inni gracze i moby maja zwykla teksture
-        if (entity == null || entity != MinecraftClient.getInstance().player) return stack;
-        if (!SwapStore.isSwapped(stack)) return stack;
+        ClientPlayerEntity me = MinecraftClient.getInstance().player;
+        if (me == null || entity != me) return stack;
+        if (!SwapStore.isSwapped(me, stack, mode)) return stack;
 
         ItemStack copy = stack.copy();
         copy.set(DataComponentTypes.ITEM_MODEL, ZAMIEN_MODEL);
