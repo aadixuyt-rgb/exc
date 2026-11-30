@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "zamien",
+  "version": "1.0.0",
+  "name": "Zamien",
+  "description": "GUI zamieniajace teksture trzymanego przedmiotu (tylko u ciebie).",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.zamien.ZamienClient"] },
+  "mixins": ["zamien.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.16.0",
+    "minecraft": "1.21.4",
+    "java": ">=21",
+    "fabric-api": "*"
+  }
+}
