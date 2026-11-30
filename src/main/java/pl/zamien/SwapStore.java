@@ -14,6 +14,7 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.item.ModelTransformationMode;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
+import net.minecraft.util.Arm;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -53,30 +54,10 @@ public final class SwapStore {
                 + "|" + enchants;
     }
 
-    /** Tekstura zmienia sie tylko w ekwipunku (ikony) i na ziemi. W rece zostaje zwykla. */
+    /** Tekstura zmienia sie w rece, w ekwipunku i na ziemi - tylko dla wybranego przedmiotu. */
     public static boolean isSwapped(PlayerEntity player, LivingEntity holder, ItemStack stack,
                                     ModelTransformationMode mode) {
         if (stack.isEmpty()) return false;
-
-        if (mode == ModelTransformationMode.GUI) {
-            if (SWAPPED.isEmpty() || holder != player) return false;
-            // Dokladnie ten egzemplarz, ktory lezy w moim ekwipunku
-            PlayerInventory inventory = player.getInventory();
-            for (int slot = 0; slot < inventory.size(); slot++) {
-                if (inventory.getStack(slot) == stack) {
-                    String wanted = key(stack);
-                    if (wanted.equals(SWAPPED.get(slot))) return true;
-                    // Wlasnie przelozony tutaj, zanim tick() zapisal nowy slot
-                    return !SWAPPED.containsKey(slot)
-                            && previous != null && !wanted.equals(previous[slot])
-                            && isMoving(inventory, wanted);
-                }
-            }
-            // Przedmiot przeciagany myszka
-            return MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
-                    && screen.getScreenHandler().getCursorStack() == stack
-                    && isMoving(inventory, key(stack));
-        }
 
         if (mode == ModelTransformationMode.GROUND) {
             // Tylko ten wyrzucony przedmiot, ktory zapamietalismy
@@ -86,8 +67,40 @@ public final class SwapStore {
                     return key(stack).equals(GROUND.get(id));
                 }
             }
+            return false;
         }
-        return false;
+
+        // Reka i ekwipunek: tylko moje przedmioty
+        if (SWAPPED.isEmpty() || holder != player) return false;
+
+        // Dokladnie ten egzemplarz, ktory lezy w moim ekwipunku
+        PlayerInventory inventory = player.getInventory();
+        for (int slot = 0; slot < inventory.size(); slot++) {
+            if (inventory.getStack(slot) == stack) {
+                String wanted = key(stack);
+                if (wanted.equals(SWAPPED.get(slot))) return true;
+                // Wlasnie przelozony tutaj, zanim tick() zapisal nowy slot
+                return !SWAPPED.containsKey(slot)
+                        && previous != null && !wanted.equals(previous[slot])
+                        && isMoving(inventory, wanted);
+            }
+        }
+
+        // Przedmiot przeciagany myszka
+        if (mode == ModelTransformationMode.GUI) {
+            return MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
+                    && screen.getScreenHandler().getCursorStack() == stack
+                    && isMoving(inventory, key(stack));
+        }
+
+        // Widok z pierwszej osoby moze przez chwile trzymac starsza kopie przedmiotu
+        boolean right = mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND;
+        boolean left = mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND;
+        if (!right && !left) return false;
+
+        boolean mainHand = right == (player.getMainArm() == Arm.RIGHT);
+        int slot = mainHand ? inventory.selectedSlot : PlayerInventory.OFF_HAND_SLOT;
+        return key(stack).equals(SWAPPED.get(slot));
     }
 
     /** Czy zamieniony przedmiot o takim opisie wlasnie opuscil swoj slot? */

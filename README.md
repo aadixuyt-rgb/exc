@@ -10,4 +10,4 @@ GUI, które zamienia teksturę przedmiotu trzymanego w ręce. Widzisz to tylko t
 ## Użycie
 Weź przedmiot do ręki, naciśnij **K**, kliknij **Zamień**. **Przywróć** cofa zmianę.
 
-Zamieniona tekstura jest widoczna w ekwipunku i na wyrzuconym przedmiocie. W ręce miecz wygląda normalnie.
+Zamieniona tekstura jest widoczna w ręce, w ekwipunku i na wyrzuconym przedmiocie.
