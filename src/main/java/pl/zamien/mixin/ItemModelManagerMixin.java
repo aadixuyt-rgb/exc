@@ -29,10 +29,10 @@ public class ItemModelManagerMixin {
     private ItemStack zamien$swapModel(ItemStack stack,
                                        ItemRenderState state, ItemStack original, ModelTransformationMode mode,
                                        World world, LivingEntity entity, int seed) {
-        // Tylko przedmioty rysowane dla mnie - inni gracze i moby maja zwykla teksture
+        // Na ziemi entity jest puste, dlatego sprawdzanie jest w SwapStore
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
-        if (me == null || entity != me) return stack;
-        if (!SwapStore.isSwapped(me, stack, mode)) return stack;
+        if (me == null) return stack;
+        if (!SwapStore.isSwapped(me, entity, stack, mode)) return stack;
 
         ItemStack copy = stack.copy();
         copy.set(DataComponentTypes.ITEM_MODEL, ZAMIEN_MODEL);
