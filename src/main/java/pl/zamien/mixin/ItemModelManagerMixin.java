@@ -8,19 +8,15 @@ import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
 import net.minecraft.item.ModelTransformationMode;
-import net.minecraft.util.Identifier;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
-import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import pl.zamien.SwapStore;
+import pl.zamien.Sword;
 
 @Mixin(ItemModelManager.class)
 public class ItemModelManagerMixin {
-    @Unique
-    private static final Identifier ZAMIEN_MODEL = Identifier.of("zamien", "exca");
-
     // Podmieniamy tylko KOPIE do rysowania - prawdziwy przedmiot sie nie zmienia.
     @ModifyVariable(
             method = "update(Lnet/minecraft/client/render/item/ItemRenderState;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ModelTransformationMode;Lnet/minecraft/world/World;Lnet/minecraft/entity/LivingEntity;I)V",
@@ -32,10 +28,11 @@ public class ItemModelManagerMixin {
         // Na ziemi entity jest puste, dlatego sprawdzanie jest w SwapStore
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
         if (me == null) return stack;
-        if (!SwapStore.isSwapped(me, entity, stack, mode)) return stack;
+        Sword sword = SwapStore.textureFor(me, entity, stack, mode);
+        if (sword == null) return stack;
 
         ItemStack copy = stack.copy();
-        copy.set(DataComponentTypes.ITEM_MODEL, ZAMIEN_MODEL);
+        copy.set(DataComponentTypes.ITEM_MODEL, sword.model);
         return copy;
     }
 }

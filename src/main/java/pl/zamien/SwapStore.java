@@ -29,13 +29,16 @@ import java.util.stream.Collectors;
  * Zapis w config/zamien.json.
  */
 public final class SwapStore {
-    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("zamien.json");
+    private static final Path FILE = FabricLoader.getInstance().getConfigDir().resolve("zamien_miecze.json");
     private static final Gson GSON = new Gson();
-    /** slot -> opis przedmiotu */
-    private static final Map<Integer, String> SWAPPED = new HashMap<>();
-    /** wyrzucony przedmiot (UUID) -> opis przedmiotu */
-    private static final Map<UUID, String> GROUND = new HashMap<>();
-    private static final Path GROUND_FILE = FabricLoader.getInstance().getConfigDir().resolve("zamien_ziemia.json");
+    /** Zamieniony przedmiot: jego opis i wybrana tekstura */
+    private record Mark(String key, Sword sword) {}
+
+    /** slot -> zamieniony przedmiot */
+    private static final Map<Integer, Mark> SWAPPED = new HashMap<>();
+    /** wyrzucony przedmiot (UUID) -> zamieniony przedmiot */
+    private static final Map<UUID, Mark> GROUND = new HashMap<>();
+    private static final Path GROUND_FILE = FabricLoader.getInstance().getConfigDir().resolve("zamien_miecze_ziemia.json");
     /** Zawartosc ekwipunku z poprzedniego ticku */
     private static String[] previous;
 
@@ -54,63 +57,72 @@ public final class SwapStore {
                 + "|" + enchants;
     }
 
-    /** Tekstura zmienia sie w rece, w ekwipunku i na ziemi - tylko dla wybranego przedmiotu. */
-    public static boolean isSwapped(PlayerEntity player, LivingEntity holder, ItemStack stack,
-                                    ModelTransformationMode mode) {
-        if (stack.isEmpty()) return false;
+    /** Tekstura, ktora ma miec ten przedmiot (w rece, ekwipunku i na ziemi), albo null. */
+    public static Sword textureFor(PlayerEntity player, LivingEntity holder, ItemStack stack,
+                                   ModelTransformationMode mode) {
+        if (stack.isEmpty()) return null;
 
         if (mode == ModelTransformationMode.GROUND) {
             // Tylko ten wyrzucony przedmiot, ktory zapamietalismy
-            for (UUID id : GROUND.keySet()) {
-                ItemEntity item = findItem(player, id);
+            for (Map.Entry<UUID, Mark> entry : GROUND.entrySet()) {
+                ItemEntity item = findItem(player, entry.getKey());
                 if (item != null && item.getStack() == stack) {
-                    return key(stack).equals(GROUND.get(id));
+                    return match(entry.getValue(), key(stack));
                 }
             }
-            return false;
+            return null;
         }
 
         // Reka i ekwipunek: tylko moje przedmioty
-        if (SWAPPED.isEmpty() || holder != player) return false;
+        if (SWAPPED.isEmpty() || holder != player) return null;
 
         // Dokladnie ten egzemplarz, ktory lezy w moim ekwipunku
         PlayerInventory inventory = player.getInventory();
         for (int slot = 0; slot < inventory.size(); slot++) {
             if (inventory.getStack(slot) == stack) {
                 String wanted = key(stack);
-                if (wanted.equals(SWAPPED.get(slot))) return true;
+                Sword here = match(SWAPPED.get(slot), wanted);
+                if (here != null) return here;
                 // Wlasnie przelozony tutaj, zanim tick() zapisal nowy slot
-                return !SWAPPED.containsKey(slot)
-                        && previous != null && !wanted.equals(previous[slot])
-                        && isMoving(inventory, wanted);
+                if (!SWAPPED.containsKey(slot) && previous != null && !wanted.equals(previous[slot])) {
+                    return moving(inventory, wanted);
+                }
+                return null;
             }
         }
 
         // Przedmiot przeciagany myszka
         if (mode == ModelTransformationMode.GUI) {
-            return MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
-                    && screen.getScreenHandler().getCursorStack() == stack
-                    && isMoving(inventory, key(stack));
+            if (MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
+                    && screen.getScreenHandler().getCursorStack() == stack) {
+                return moving(inventory, key(stack));
+            }
+            return null;
         }
 
         // Widok z pierwszej osoby moze przez chwile trzymac starsza kopie przedmiotu
         boolean right = mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND;
         boolean left = mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND;
-        if (!right && !left) return false;
+        if (!right && !left) return null;
 
         boolean mainHand = right == (player.getMainArm() == Arm.RIGHT);
         int slot = mainHand ? inventory.selectedSlot : PlayerInventory.OFF_HAND_SLOT;
-        return key(stack).equals(SWAPPED.get(slot));
+        return match(SWAPPED.get(slot), key(stack));
     }
 
-    /** Czy zamieniony przedmiot o takim opisie wlasnie opuscil swoj slot? */
-    private static boolean isMoving(PlayerInventory inventory, String wanted) {
-        for (Map.Entry<Integer, String> entry : SWAPPED.entrySet()) {
-            if (entry.getValue().equals(wanted) && !wanted.equals(key(inventory.getStack(entry.getKey())))) {
-                return true;
+    private static Sword match(Mark mark, String key) {
+        return mark != null && mark.key().equals(key) ? mark.sword() : null;
+    }
+
+    /** Tekstura zamienionego przedmiotu o takim opisie, ktory wlasnie opuscil swoj slot. */
+    private static Sword moving(PlayerInventory inventory, String wanted) {
+        for (Map.Entry<Integer, Mark> entry : SWAPPED.entrySet()) {
+            if (entry.getValue().key().equals(wanted)
+                    && !wanted.equals(key(inventory.getStack(entry.getKey())))) {
+                return entry.getValue().sword();
             }
         }
-        return false;
+        return null;
     }
 
     private static ItemEntity findItem(PlayerEntity player, UUID id) {
@@ -122,13 +134,13 @@ public final class SwapStore {
     }
 
     /** Zamieniony przedmiot zniknal z ekwipunku - sprawdzamy, czy wlasnie wypadl obok mnie. */
-    private static boolean trackDrop(PlayerEntity player, String wanted) {
-        for (Map.Entry<UUID, String> entry : GROUND.entrySet()) {
+    private static boolean trackDrop(PlayerEntity player, Mark wanted) {
+        for (Map.Entry<UUID, Mark> entry : GROUND.entrySet()) {
             if (entry.getValue().equals(wanted) && findItem(player, entry.getKey()) != null) return false;
         }
         for (ItemEntity item : player.getWorld().getEntitiesByClass(
                 ItemEntity.class, player.getBoundingBox().expand(5), e -> e.age < 40)) {
-            if (wanted.equals(key(item.getStack()))) {
+            if (wanted.key().equals(key(item.getStack()))) {
                 GROUND.values().removeIf(wanted::equals);
                 GROUND.put(item.getUuid(), wanted);
                 return true;
@@ -151,9 +163,10 @@ public final class SwapStore {
 
         if (previous != null) {
             boolean changed = false;
-            for (Map.Entry<Integer, String> entry : Map.copyOf(SWAPPED).entrySet()) {
+            for (Map.Entry<Integer, Mark> entry : Map.copyOf(SWAPPED).entrySet()) {
                 int from = entry.getKey();
-                String wanted = entry.getValue();
+                Mark mark = entry.getValue();
+                String wanted = mark.key();
                 if (from < current.length && wanted.equals(current[from])) continue;
 
                 // Szukamy slotu, w ktorym taki przedmiot wlasnie sie pojawil
@@ -161,40 +174,41 @@ public final class SwapStore {
                 for (int to = 0; to < current.length; to++) {
                     if (wanted.equals(current[to]) && !wanted.equals(previous[to]) && !SWAPPED.containsKey(to)) {
                         SWAPPED.remove(from);
-                        SWAPPED.put(to, wanted);
+                        SWAPPED.put(to, mark);
                         changed = true;
                         moved = true;
                         break;
                     }
                 }
-                if (!moved && trackDrop(player, wanted)) changed = true;
+                if (!moved && trackDrop(player, mark)) changed = true;
             }
             if (changed) save();
         }
         previous = current;
     }
 
-    public static void add(PlayerEntity player) {
+    public static void add(PlayerEntity player, Sword sword) {
         int slot = player.getInventory().selectedSlot;
-        SWAPPED.put(slot, key(player.getMainHandStack()));
+        Mark old = SWAPPED.put(slot, new Mark(key(player.getMainHandStack()), sword));
+        if (old != null) GROUND.values().removeIf(old::equals);
         save();
     }
 
     public static void remove(PlayerEntity player) {
-        String removed = SWAPPED.remove(player.getInventory().selectedSlot);
+        Mark removed = SWAPPED.remove(player.getInventory().selectedSlot);
         if (removed != null) GROUND.values().removeIf(removed::equals);
         save();
     }
 
     public static void load() {
-        read(FILE, new TypeToken<Map<Integer, String>>() {}, SWAPPED);
-        read(GROUND_FILE, new TypeToken<Map<UUID, String>>() {}, GROUND);
+        read(FILE, new TypeToken<Map<Integer, Mark>>() {}, SWAPPED);
+        read(GROUND_FILE, new TypeToken<Map<UUID, Mark>>() {}, GROUND);
     }
 
-    private static <K> void read(Path file, TypeToken<Map<K, String>> type, Map<K, String> target) {
+    private static <K> void read(Path file, TypeToken<Map<K, Mark>> type, Map<K, Mark> target) {
         if (!Files.exists(file)) return;
         try {
-            Map<K, String> saved = GSON.fromJson(Files.readString(file), type.getType());
+            Map<K, Mark> saved = GSON.fromJson(Files.readString(file), type.getType());
             if (saved != null) target.putAll(saved);
         } catch (IOException | RuntimeException e) {
             System.err.println("[zamien] Nie mozna wczytac " + file + ": " + e);
