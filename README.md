@@ -1,4 +1,4 @@
-# Zamien (Fabric 1.21.11)
+# Zamien (Fabric 1.21.4)
 
 GUI, które zamienia teksturę przedmiotu trzymanego w ręce. Widzisz to tylko ty.
 
