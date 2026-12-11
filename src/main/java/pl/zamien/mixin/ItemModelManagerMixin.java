@@ -7,7 +7,8 @@ import net.minecraft.client.render.item.ItemRenderState;
 import net.minecraft.component.DataComponentTypes;
 import net.minecraft.entity.LivingEntity;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
+import net.minecraft.util.HeldItemContext;
 import net.minecraft.world.World;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -19,16 +20,16 @@ import pl.zamien.Sword;
 public class ItemModelManagerMixin {
     // Podmieniamy tylko KOPIE do rysowania - prawdziwy przedmiot sie nie zmienia.
     @ModifyVariable(
-            method = "update(Lnet/minecraft/client/render/item/ItemRenderState;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ModelTransformationMode;Lnet/minecraft/world/World;Lnet/minecraft/entity/LivingEntity;I)V",
+            method = "update(Lnet/minecraft/client/render/item/ItemRenderState;Lnet/minecraft/item/ItemStack;Lnet/minecraft/item/ItemDisplayContext;Lnet/minecraft/world/World;Lnet/minecraft/util/HeldItemContext;I)V",
             at = @At("HEAD"),
             argsOnly = true)
     private ItemStack zamien$swapModel(ItemStack stack,
-                                       ItemRenderState state, ItemStack original, ModelTransformationMode mode,
-                                       World world, LivingEntity entity, int seed) {
+                                       ItemRenderState state, ItemStack original, ItemDisplayContext mode,
+                                       World world, HeldItemContext holder, int seed) {
         // Na ziemi entity jest puste, dlatego sprawdzanie jest w SwapStore
         ClientPlayerEntity me = MinecraftClient.getInstance().player;
         if (me == null) return stack;
-        Sword sword = SwapStore.textureFor(me, entity, stack, mode);
+        Sword sword = SwapStore.textureFor(me, holder instanceof LivingEntity living ? living : null, stack, mode);
         if (sword == null) return stack;
 
         ItemStack copy = stack.copy();

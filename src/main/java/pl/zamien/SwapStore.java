@@ -11,7 +11,7 @@ import net.minecraft.entity.LivingEntity;
 import net.minecraft.entity.player.PlayerEntity;
 import net.minecraft.entity.player.PlayerInventory;
 import net.minecraft.item.ItemStack;
-import net.minecraft.item.ModelTransformationMode;
+import net.minecraft.item.ItemDisplayContext;
 import net.minecraft.registry.Registries;
 import net.minecraft.text.Text;
 import net.minecraft.util.Arm;
@@ -59,10 +59,10 @@ public final class SwapStore {
 
     /** Tekstura, ktora ma miec ten przedmiot (w rece, ekwipunku i na ziemi), albo null. */
     public static Sword textureFor(PlayerEntity player, LivingEntity holder, ItemStack stack,
-                                   ModelTransformationMode mode) {
+                                   ItemDisplayContext mode) {
         if (stack.isEmpty()) return null;
 
-        if (mode == ModelTransformationMode.GROUND) {
+        if (mode == ItemDisplayContext.GROUND) {
             // Tylko ten wyrzucony przedmiot, ktory zapamietalismy
             for (Map.Entry<UUID, Mark> entry : GROUND.entrySet()) {
                 ItemEntity item = findItem(player, entry.getKey());
@@ -92,7 +92,7 @@ public final class SwapStore {
         }
 
         // Przedmiot przeciagany myszka
-        if (mode == ModelTransformationMode.GUI) {
+        if (mode == ItemDisplayContext.GUI) {
             if (MinecraftClient.getInstance().currentScreen instanceof HandledScreen<?> screen
                     && screen.getScreenHandler().getCursorStack() == stack) {
                 return moving(inventory, key(stack));
@@ -101,12 +101,12 @@ public final class SwapStore {
         }
 
         // Widok z pierwszej osoby moze przez chwile trzymac starsza kopie przedmiotu
-        boolean right = mode == ModelTransformationMode.FIRST_PERSON_RIGHT_HAND;
-        boolean left = mode == ModelTransformationMode.FIRST_PERSON_LEFT_HAND;
+        boolean right = mode == ItemDisplayContext.FIRST_PERSON_RIGHT_HAND;
+        boolean left = mode == ItemDisplayContext.FIRST_PERSON_LEFT_HAND;
         if (!right && !left) return null;
 
         boolean mainHand = right == (player.getMainArm() == Arm.RIGHT);
-        int slot = mainHand ? inventory.selectedSlot : PlayerInventory.OFF_HAND_SLOT;
+        int slot = mainHand ? inventory.getSelectedSlot() : PlayerInventory.OFF_HAND_SLOT;
         return match(SWAPPED.get(slot), key(stack));
     }
 
@@ -126,7 +126,7 @@ public final class SwapStore {
     }
 
     private static ItemEntity findItem(PlayerEntity player, UUID id) {
-        for (ItemEntity item : player.getWorld().getEntitiesByClass(
+        for (ItemEntity item : player.getEntityWorld().getEntitiesByClass(
                 ItemEntity.class, player.getBoundingBox().expand(128), e -> e.getUuid().equals(id))) {
             return item;
         }
@@ -138,7 +138,7 @@ public final class SwapStore {
         for (Map.Entry<UUID, Mark> entry : GROUND.entrySet()) {
             if (entry.getValue().equals(wanted) && findItem(player, entry.getKey()) != null) return false;
         }
-        for (ItemEntity item : player.getWorld().getEntitiesByClass(
+        for (ItemEntity item : player.getEntityWorld().getEntitiesByClass(
                 ItemEntity.class, player.getBoundingBox().expand(5), e -> e.age < 40)) {
             if (wanted.key().equals(key(item.getStack()))) {
                 GROUND.values().removeIf(wanted::equals);
@@ -188,14 +188,14 @@ public final class SwapStore {
     }
 
     public static void add(PlayerEntity player, Sword sword) {
-        int slot = player.getInventory().selectedSlot;
+        int slot = player.getInventory().getSelectedSlot();
         Mark old = SWAPPED.put(slot, new Mark(key(player.getMainHandStack()), sword));
         if (old != null) GROUND.values().removeIf(old::equals);
         save();
     }
 
     public static void remove(PlayerEntity player) {
-        Mark removed = SWAPPED.remove(player.getInventory().selectedSlot);
+        Mark removed = SWAPPED.remove(player.getInventory().getSelectedSlot());
         if (removed != null) GROUND.values().removeIf(removed::equals);
         save();
     }
